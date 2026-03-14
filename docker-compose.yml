@@ -1,0 +1,33 @@
+version: '3.9'
+
+services:
+  backend:
+    build: ./backend
+    container_name: studysync-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - studysync-data:/root/.studysync
+      - ./backend:/app
+    environment:
+      - PYTHONUNBUFFERED=1
+    # Allow backend to reach Ollama running on the host
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: studysync-frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  studysync-data:
+    name: studysync-data

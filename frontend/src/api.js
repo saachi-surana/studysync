@@ -1,0 +1,73 @@
+const BASE = '/api'
+
+async function request(method, path, body, isFormData = false) {
+  const headers = isFormData ? {} : { 'Content-Type': 'application/json' }
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: isFormData ? body : body ? JSON.stringify(body) : undefined,
+  })
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail || `HTTP ${res.status}`)
+  }
+
+  return res.json()
+}
+
+// Courses
+export const getCourses = () => request('GET', '/courses')
+export const createCourse = (name) => request('POST', '/courses', { name })
+export const deleteCourse = (id) => request('DELETE', `/courses/${id}`)
+
+// Lectures
+export const getLectures = (course_id) =>
+  request('GET', `/lectures${course_id ? `?course_id=${course_id}` : ''}`)
+export const getLecture = (id) => request('GET', `/lectures/${id}`)
+
+export const transcribeFile = (file, course_id, title) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('course_id', String(course_id))
+  if (title) fd.append('title', title)
+  return request('POST', '/transcribe', fd, true)
+}
+
+export const generateNotes = (transcript, lecture_id) =>
+  request('POST', '/transcribe/generate-notes', { transcript, lecture_id })
+
+// Exams
+export const getExams = (course_id) =>
+  request('GET', `/exams${course_id ? `?course_id=${course_id}` : ''}`)
+
+export const uploadExam = (file, course_id, title) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('course_id', String(course_id))
+  if (title) fd.append('title', title)
+  return request('POST', '/exams/upload', fd, true)
+}
+
+// Cheatsheet
+export const generateCheatsheet = (course_id, max_items = 30) =>
+  request('POST', '/cheatsheet/generate', { course_id, max_items })
+
+export const getCheatsheet = (course_id) =>
+  request('GET', `/cheatsheet/${course_id}`)
+
+// Quiz
+export const generateQuiz = (course_id, count = 10) =>
+  request('POST', '/quiz/generate', { course_id, count })
+
+export const checkAnswer = (question, user_answer, correct_answer, explanation) =>
+  request('POST', '/quiz/check', { question, user_answer, correct_answer, explanation })
+
+export const completeQuiz = (session_id, score) =>
+  request('POST', '/quiz/complete', { session_id, score })
+
+export const getQuizHistory = (course_id) =>
+  request('GET', `/quiz/history/${course_id}`)
+
+// Health
+export const getHealth = () => request('GET', '/health')

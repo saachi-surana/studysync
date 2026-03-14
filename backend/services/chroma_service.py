@@ -1,0 +1,141 @@
+import chromadb
+from chromadb.config import Settings
+from pathlib import Path
+from typing import Optional
+import uuid
+
+CHROMA_PATH = Path.home() / ".studysync" / "chroma"
+
+_client = None
+
+
+def get_client():
+    global _client
+    if _client is None:
+        CHROMA_PATH.mkdir(parents=True, exist_ok=True)
+        _client = chromadb.PersistentClient(path=str(CHROMA_PATH))
+    return _client
+
+
+def _collection(name: str):
+    return get_client().get_or_create_collection(name)
+
+
+# ---------------------------------------------------------------------------
+# Lectures
+# ---------------------------------------------------------------------------
+
+def add_lecture(
+    content: str,
+    course_name: str,
+    lecture_title: str,
+    lecture_id: int,
+    date: Optional[str] = None,
+):
+    col = _collection("lectures")
+    doc_id = f"lecture_{lecture_id}"
+    col.upsert(
+        ids=[doc_id],
+        documents=[content],
+        metadatas=[{
+            "course": course_name,
+            "title": lecture_title,
+            "lecture_id": str(lecture_id),
+            "date": date or "",
+            "type": "lecture",
+        }],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Exams
+# ---------------------------------------------------------------------------
+
+def add_exam(
+    content: str,
+    course_name: str,
+    exam_title: str,
+    exam_id: int,
+    date: Optional[str] = None,
+):
+    col = _collection("exams")
+    doc_id = f"exam_{exam_id}"
+    col.upsert(
+        ids=[doc_id],
+        documents=[content],
+        metadatas=[{
+            "course": course_name,
+            "title": exam_title,
+            "exam_id": str(exam_id),
+            "date": date or "",
+            "type": "exam",
+        }],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Cheatsheets
+# ---------------------------------------------------------------------------
+
+def add_cheatsheet(
+    content: str,
+    course_name: str,
+    cheatsheet_id: int,
+    date: Optional[str] = None,
+):
+    col = _collection("cheatsheets")
+    doc_id = f"cheatsheet_{cheatsheet_id}"
+    col.upsert(
+        ids=[doc_id],
+        documents=[content],
+        metadatas=[{
+            "course": course_name,
+            "cheatsheet_id": str(cheatsheet_id),
+            "date": date or "",
+            "type": "cheatsheet",
+        }],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Search
+# ---------------------------------------------------------------------------
+
+def search_similar(query: str, collection_name: str, course_name: Optional[str] = None, n_results: int = 5) -> list:
+    col = _collection(collection_name)
+    count = col.count()
+    if count == 0:
+        return []
+
+    where = {"course": course_name} if course_name else None
+    kwargs = {
+        "query_texts": [query],
+        "n_results": min(n_results, count),
+    }
+    if where:
+        kwargs["where"] = where
+
+    results = col.query(**kwargs)
+    docs = results.get("documents", [[]])[0]
+    metas = results.get("metadatas", [[]])[0]
+    return [{"content": d, "metadata": m} for d, m in zip(docs, metas)]
+
+
+def get_by_course(collection_name: str, course_name: str) -> list:
+    col = _collection(collection_name)
+    if col.count() == 0:
+        return []
+    results = col.get(where={"course": course_name})
+    docs = results.get("documents", [])
+    metas = results.get("metadatas", [])
+    return [{"content": d, "metadata": m} for d, m in zip(docs, metas)]
+
+
+def list_all(collection_name: str) -> list:
+    col = _collection(collection_name)
+    if col.count() == 0:
+        return []
+    results = col.get()
+    docs = results.get("documents", [])
+    metas = results.get("metadatas", [])
+    return [{"content": d, "metadata": m} for d, m in zip(docs, metas)]

@@ -1,0 +1,155 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-base text-text font-sans antialiased;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-base;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-highlight rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-pine text-text px-4 py-2 rounded-lg font-medium hover:bg-opacity-80 transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply bg-overlay text-text px-4 py-2 rounded-lg font-medium hover:bg-highlight transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+
+  .btn-love {
+    @apply bg-love text-base px-4 py-2 rounded-lg font-medium hover:bg-opacity-80 transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+
+  .card {
+    @apply bg-surface border border-highlight rounded-xl p-4;
+  }
+
+  .input {
+    @apply bg-overlay border border-highlight rounded-lg px-3 py-2 text-text placeholder-muted focus:outline-none focus:border-pine transition-colors;
+  }
+
+  .tab-active {
+    @apply border-b-2 border-pine text-text font-medium;
+  }
+
+  .tab-inactive {
+    @apply text-muted hover:text-subtle transition-colors;
+  }
+}
+
+/* Markdown styles */
+.prose-studysync {
+  color: #e0def4;
+}
+
+.prose-studysync h1,
+.prose-studysync h2,
+.prose-studysync h3 {
+  color: #c4a7e7;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.prose-studysync h1 { font-size: 1.5rem; }
+.prose-studysync h2 { font-size: 1.25rem; }
+.prose-studysync h3 { font-size: 1.1rem; color: #9ccfd8; }
+
+.prose-studysync p {
+  margin-bottom: 0.75rem;
+  line-height: 1.7;
+}
+
+.prose-studysync ul,
+.prose-studysync ol {
+  margin: 0.5rem 0 0.75rem 1.25rem;
+}
+
+.prose-studysync li {
+  margin-bottom: 0.25rem;
+}
+
+.prose-studysync ul li::marker {
+  color: #31748f;
+}
+
+.prose-studysync ol li::marker {
+  color: #c4a7e7;
+}
+
+.prose-studysync code {
+  background: #26233a;
+  color: #9ccfd8;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85em;
+}
+
+.prose-studysync pre {
+  background: #26233a;
+  border: 1px solid #403d52;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+.prose-studysync pre code {
+  background: none;
+  padding: 0;
+}
+
+.prose-studysync strong {
+  color: #f6c177;
+  font-weight: 600;
+}
+
+.prose-studysync blockquote {
+  border-left: 3px solid #31748f;
+  padding-left: 1rem;
+  color: #908caa;
+  margin: 0.75rem 0;
+}
+
+.prose-studysync hr {
+  border-color: #403d52;
+  margin: 1rem 0;
+}
+
+.prose-studysync table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+}
+
+.prose-studysync th {
+  background: #26233a;
+  color: #c4a7e7;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  border: 1px solid #403d52;
+}
+
+.prose-studysync td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #403d52;
+}

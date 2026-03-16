@@ -14,7 +14,7 @@ def ping_ollama() -> bool:
         return False
 
 
-def _chat(prompt: str, model: str = DEFAULT_MODEL, system: Optional[str] = None) -> str:
+def _chat(prompt: str, model: str = DEFAULT_MODEL, system: Optional[str] = None, options: Optional[dict] = None) -> str:
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
@@ -25,6 +25,8 @@ def _chat(prompt: str, model: str = DEFAULT_MODEL, system: Optional[str] = None)
         "messages": messages,
         "stream": False,
     }
+    if options:
+        payload["options"] = options
 
     try:
         r = requests.post(
@@ -105,26 +107,26 @@ def generate_cheatsheet(
 
     system = (
         "You are an expert study coach. "
-        "Create concise, high-yield cheatsheets that focus on what actually appears in exams."
+        "Create exhaustive, information-dense cheatsheets that leave nothing out."
     )
-    prompt = f"""Create a prioritized cheatsheet based on the lecture notes and past exam content below.
+    prompt = f"""Create a cheatsheet based on the lecture notes and past exam content below.
 
-Requirements:
-- Identify topics that appear most frequently across lectures AND exams
-- Use markdown formatting with clear headers and bullet points
-- Include formulas, key terms, and common exam traps
-- Keep it dense but readable — aim for {max_items} high-yield items maximum
-- Organize from highest to lowest exam frequency
+Generate an extremely dense, comprehensive cheatsheet that fills 4 pages (two double-sided pages). Include every formula, definition, concept, algorithm, and example from the lecture notes and past exams. Use compact formatting — abbreviations, symbols, bullet points, and tables wherever possible to maximize information density. Do not summarize — include everything.
 
 LECTURE NOTES:
-{notes_text[:5000]}
+{notes_text[:6000]}
 
 PAST EXAM CONTENT:
 {exams_text[:3000]}
 
 Generate the cheatsheet now:
 """
-    return _chat(prompt, model=model, system=system)
+    return _chat(
+        prompt,
+        model=model,
+        system=system,
+        options={"num_predict": 4000, "num_ctx": 8192},
+    )
 
 
 def generate_questions(

@@ -128,16 +128,31 @@ def add_cheatsheet(
     date: Optional[str] = None,
 ):
     col = _collection("cheatsheets")
-    doc_id = f"cheatsheet_{cheatsheet_id}"
-    col.upsert(
-        ids=[doc_id],
-        documents=[content],
-        metadatas=[{
+    
+    # 1. Chop the cleaned text into chunks
+    chunks = chunk_text(content, chunk_size=1000, overlap=200)
+    
+    ids = []
+    documents = []
+    metadatas = []
+    
+    # 2. Loop through the chunks and assign them unique IDs
+    for i, chunk in enumerate(chunks):
+        ids.append(f"cheatsheet_{cheatsheet_id}_part_{i}")
+        documents.append(chunk)
+        metadatas.append({
             "course": course_name,
             "cheatsheet_id": str(cheatsheet_id),
+            "chunk_index": i, 
             "date": date or "",
             "type": "cheatsheet",
-        }],
+        })
+        
+    # 3. Upsert them all at once
+    col.upsert(
+        ids=ids,
+        documents=documents,
+        metadatas=metadatas,
     )
 
 

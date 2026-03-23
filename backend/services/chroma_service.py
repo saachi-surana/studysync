@@ -4,6 +4,19 @@ from pathlib import Path
 from typing import Optional
 import uuid
 
+def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200) -> list[str]:
+    """Splits text into chunks with a specified overlap to preserve context."""
+    chunks = []
+    start = 0
+    text_length = len(text)
+    
+    while start < text_length:
+        end = start + chunk_size
+        chunks.append(text[start:end])
+        start += chunk_size - overlap # Slide forward, leaving some overlap
+        
+    return chunks
+
 CHROMA_PATH = Path.home() / ".studysync" / "chroma"
 
 _client = None

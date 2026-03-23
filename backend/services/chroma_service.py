@@ -46,17 +46,33 @@ def add_lecture(
     date: Optional[str] = None,
 ):
     col = _collection("lectures")
-    doc_id = f"lecture_{lecture_id}"
-    col.upsert(
-        ids=[doc_id],
-        documents=[content],
-        metadatas=[{
+    
+    # 1. Chop the cleaned text into chunks
+    chunks = chunk_text(content, chunk_size=1000, overlap=200)
+    
+    # 2. Prepare our lists for ChromaDB
+    ids = []
+    documents = []
+    metadatas = []
+    
+    # 3. Loop through the chunks and assign them unique IDs
+    for i, chunk in enumerate(chunks):
+        ids.append(f"lecture_{lecture_id}_part_{i}")
+        documents.append(chunk)
+        metadatas.append({
             "course": course_name,
             "title": lecture_title,
             "lecture_id": str(lecture_id),
+            "chunk_index": i, # Track which part of the lecture this is
             "date": date or "",
             "type": "lecture",
-        }],
+        })
+        
+    # 4. Upsert them all at once!
+    col.upsert(
+        ids=ids,
+        documents=documents,
+        metadatas=metadatas,
     )
 
 

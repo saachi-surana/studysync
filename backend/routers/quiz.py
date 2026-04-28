@@ -1,9 +1,21 @@
 import json
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from services import ollama_service
 from db.database import get_connection
 
 router = APIRouter()
+
+
+def _save_wrong_answer(course_id: int, question: str, user_answer: str, correct_answer: str):
+    topic = ollama_service.extract_topic(question)
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "INSERT INTO wrong_answers (course_id, question, correct_answer, user_answer, topic) VALUES (?, ?, ?, ?, ?)",
+        (course_id, question, correct_answer, user_answer, topic),
+    )
+    conn.commit()
+    conn.close()
 
 
 @router.post("/quiz/generate")
@@ -11,6 +23,7 @@ async def generate_quiz(payload: dict):
     course_id = payload.get("course_id")
     count = int(payload.get("count", 10))
     exam_style = payload.get("exam_style", "mixed")
+    topic = payload.get("topic") or None  # optional topic focus
 
     if not course_id:
         raise HTTPException(status_code=400, detail="course_id is required")
@@ -45,6 +58,7 @@ async def generate_quiz(payload: dict):
             notes=notes_list,
             exam_style=exam_style,
             count=count,
+            topic=topic,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -55,7 +69,6 @@ async def generate_quiz(payload: dict):
             detail="Failed to generate questions. Try again or check Ollama is running.",
         )
 
-    # Save quiz session (without score until completed)
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
@@ -70,11 +83,12 @@ async def generate_quiz(payload: dict):
 
 
 @router.post("/quiz/check")
-async def check_answer(payload: dict):
+async def check_answer(payload: dict, background_tasks: BackgroundTasks):
     question = payload.get("question", "")
     user_answer = payload.get("user_answer", "")
     correct_answer = payload.get("correct_answer", "")
     explanation = payload.get("explanation", "")
+    course_id = payload.get("course_id")  # optional — for wrong-answer tracking
 
     if not question or not user_answer or not correct_answer:
         raise HTTPException(status_code=400, detail="question, user_answer, and correct_answer are required")
@@ -88,6 +102,9 @@ async def check_answer(payload: dict):
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+    if not result.get("is_correct") and course_id:
+        background_tasks.add_task(_save_wrong_answer, course_id, question, user_answer, correct_answer)
 
     return result
 

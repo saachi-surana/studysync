@@ -3,13 +3,20 @@ import Transcribe from './pages/Transcribe'
 import Cheatsheet from './pages/Cheatsheet'
 import Quiz from './pages/Quiz'
 import Practice from './pages/Practice'
+import GapAnalysis from './pages/GapAnalysis'
+import Schedule from './pages/Schedule'
+import WeakAreas from './pages/WeakAreas'
+import ConceptExplainer from './components/ConceptExplainer'
 import { getCourses, createCourse, deleteCourse, lookupCourse } from './api'
 
 const TABS = [
-  { key: 'lectures', label: 'Lectures', icon: '🎙️' },
+  { key: 'lectures',   label: 'Lectures',   icon: '🎙️' },
   { key: 'cheatsheet', label: 'Cheatsheet', icon: '📋' },
-  { key: 'quiz', label: 'Quiz', icon: '🧠' },
-  { key: 'practice', label: 'Practice', icon: '📝' },
+  { key: 'quiz',       label: 'Quiz',       icon: '🧠' },
+  { key: 'practice',   label: 'Practice',   icon: '📝' },
+  { key: 'gaps',       label: 'Gap Analysis', icon: '🔍' },
+  { key: 'schedule',   label: 'Study Plan', icon: '📅' },
+  { key: 'weak',       label: 'Weak Areas', icon: '⚠' },
 ]
 
 function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
@@ -17,7 +24,7 @@ function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
   const [courseCode, setCourseCode] = useState('')
   const [adding, setAdding] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [lookupData, setLookupData] = useState(null)   // fetched catalog info
+  const [lookupData, setLookupData] = useState(null)
   const [lookupLoading, setLookupLoading] = useState(false)
   const [autoFilled, setAutoFilled] = useState(false)
 
@@ -57,7 +64,7 @@ function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
         }
       }
     } catch {
-      // Lookup is optional — silently ignore failures
+      // lookup is optional
     } finally {
       setLookupLoading(false)
     }
@@ -111,7 +118,6 @@ function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
         {/* Add course form */}
         {adding ? (
           <form onSubmit={handleCreate} className="px-3 mt-2 flex flex-col gap-2">
-            {/* Course name */}
             <div>
               <input
                 autoFocus
@@ -128,7 +134,6 @@ function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
               )}
             </div>
 
-            {/* UW Course Code */}
             <div>
               <input
                 className="input w-full text-sm"
@@ -140,7 +145,6 @@ function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
               />
             </div>
 
-            {/* Lookup spinner */}
             {lookupLoading && (
               <div className="flex items-center gap-1.5">
                 <div className="w-3 h-3 border border-pine border-t-transparent rounded-full animate-spin flex-shrink-0" />
@@ -148,7 +152,6 @@ function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
               </div>
             )}
 
-            {/* Catalog preview card */}
             {lookupData && !lookupLoading && (
               <div className="p-2.5 bg-overlay border border-pine border-opacity-40 rounded-lg">
                 <p className="text-pine text-xs font-semibold mb-1.5 flex items-center gap-1">
@@ -203,6 +206,8 @@ export default function App() {
   const [selectedCourse, setSelectedCourse] = useState(null)
   const [activeTab, setActiveTab] = useState('lectures')
   const [loading, setLoading] = useState(true)
+  // topicFocus: when WeakAreas asks to practice a topic, switch to quiz tab with this set
+  const [topicFocus, setTopicFocus] = useState(null)
 
   useEffect(() => {
     loadCourses()
@@ -247,6 +252,12 @@ export default function App() {
   const handleSelectCourse = (course) => {
     setSelectedCourse(course)
     setActiveTab('lectures')
+    setTopicFocus(null)
+  }
+
+  const handlePracticeTopic = (topic) => {
+    setTopicFocus(topic)
+    setActiveTab('quiz')
   }
 
   const renderPage = () => {
@@ -254,8 +265,24 @@ export default function App() {
     switch (activeTab) {
       case 'lectures':   return <Transcribe course={selectedCourse} />
       case 'cheatsheet': return <Cheatsheet course={selectedCourse} />
-      case 'quiz':       return <Quiz course={selectedCourse} />
+      case 'quiz':
+        return (
+          <Quiz
+            course={selectedCourse}
+            topicFocus={topicFocus}
+            onClearTopic={() => setTopicFocus(null)}
+          />
+        )
       case 'practice':   return <Practice course={selectedCourse} />
+      case 'gaps':       return <GapAnalysis course={selectedCourse} />
+      case 'schedule':   return <Schedule course={selectedCourse} />
+      case 'weak':
+        return (
+          <WeakAreas
+            course={selectedCourse}
+            onPracticeTopic={handlePracticeTopic}
+          />
+        )
       default:           return null
     }
   }
@@ -275,15 +302,20 @@ export default function App() {
           <>
             {/* Header */}
             <header className="px-8 py-5 border-b border-highlight bg-surface">
-              <h2 className="text-xl font-bold text-text">{selectedCourse.name}</h2>
+              <h2 className="text-xl font-bold text-text mb-3">{selectedCourse.name}</h2>
+
+              {/* Concept Explainer — always visible when a course is selected */}
+              <div className="mb-4">
+                <ConceptExplainer course={selectedCourse} />
+              </div>
 
               {/* Tabs */}
-              <div className="flex gap-6 mt-4">
+              <div className="flex gap-6 overflow-x-auto">
                 {TABS.map(tab => (
                   <button
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
-                    className={`flex items-center gap-1.5 pb-2 text-sm transition-all duration-150
+                    className={`flex items-center gap-1.5 pb-2 text-sm transition-all duration-150 whitespace-nowrap shrink-0
                       ${activeTab === tab.key ? 'tab-active' : 'tab-inactive'}`}
                   >
                     <span>{tab.icon}</span>

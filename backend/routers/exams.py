@@ -1,8 +1,20 @@
 from pathlib import Path
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, BackgroundTasks, UploadFile, File, Form, HTTPException
 
 from services import pdf_service, chroma_service, ollama_service, catalog_service
 from db.database import get_connection
+
+
+def _save_wrong_answer(course_id: int, question: str, user_answer: str, correct_answer: str):
+    topic = ollama_service.extract_topic(question)
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "INSERT INTO wrong_answers (course_id, question, correct_answer, user_answer, topic) VALUES (?, ?, ?, ?, ?)",
+        (course_id, question, correct_answer, user_answer, topic),
+    )
+    conn.commit()
+    conn.close()
 
 router = APIRouter()
 
@@ -112,12 +124,13 @@ async def generate_practice_questions(payload: dict):
 
 
 @router.post("/exams/check-answer")
-async def check_practice_answer(payload: dict):
+async def check_practice_answer(payload: dict, background_tasks: BackgroundTasks):
     question = payload.get("question", "")
     options = payload.get("options", [])
     correct = payload.get("correct", 0)
     user_answer = payload.get("user_answer", 0)
     explanation = payload.get("explanation", "")
+    course_id = payload.get("course_id")  # optional — for wrong-answer tracking
 
     correct_text = options[correct] if options and 0 <= correct < len(options) else ""
     user_text = options[user_answer] if options and 0 <= user_answer < len(options) else ""
@@ -137,5 +150,8 @@ async def check_practice_answer(payload: dict):
             "feedback": explanation or ("Correct!" if is_correct else f"The correct answer was: {correct_text}"),
             "tip": "",
         }
+
+    if not is_correct and course_id:
+        background_tasks.add_task(_save_wrong_answer, course_id, question, user_text, correct_text)
 
     return result

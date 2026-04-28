@@ -100,7 +100,7 @@ export default function Practice({ course }) {
     setChecking(true)
     const q = questions[currentIndex]
     try {
-      const result = await checkPracticeAnswer(q.question, q.options, q.correct, optIndex, q.explanation)
+      const result = await checkPracticeAnswer(q.question, q.options, q.correct, optIndex, q.explanation, course.id)
       setFeedback(result)
     } catch {
       setFeedback({

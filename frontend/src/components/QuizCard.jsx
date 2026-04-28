@@ -8,7 +8,7 @@ const OPTION_COLORS = {
   disabled: 'border-highlight bg-surface text-muted cursor-not-allowed',
 }
 
-export default function QuizCard({ question, index, total, onNext, isLast }) {
+export default function QuizCard({ question, index, total, onNext, isLast, courseId }) {
   const [selected, setSelected] = useState(null)
   const [feedback, setFeedback] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -24,6 +24,7 @@ export default function QuizCard({ question, index, total, onNext, isLast }) {
         letter,
         question.correct,
         question.explanation,
+        courseId,
       )
       setFeedback(result)
     } catch {

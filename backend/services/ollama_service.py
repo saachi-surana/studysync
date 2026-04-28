@@ -136,12 +136,14 @@ def generate_questions(
     notes: list,
     exam_style: str = "mixed",
     count: int = 10,
+    topic: Optional[str] = None,
     model: str = DEFAULT_MODEL,
 ) -> list:
     notes_text = "\n\n".join(
         f"--- {n.get('title', 'Untitled')} ---\n{json.dumps(n.get('notes', {}), indent=2)}"
         for n in notes
     )
+    topic_line = f"Focus ONLY on questions about: {topic}." if topic else f"Exam style: {exam_style}"
 
     system = (
         "You are an expert exam question writer. "
@@ -149,7 +151,7 @@ def generate_questions(
     )
     prompt = f"""Generate {count} multiple-choice practice questions based on these lecture notes.
 
-Exam style: {exam_style}
+{topic_line}
 
 Return a JSON array of objects with this exact structure:
 [
@@ -278,3 +280,145 @@ Return JSON:
             "feedback": explanation or ("Correct!" if is_correct else f"The correct answer is {correct_answer}."),
             "tip": "",
         }
+
+
+def _strip_fences(raw: str) -> str:
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    return raw.strip().rstrip("```").strip()
+
+
+def analyze_gaps(lectures_text: str, exams_text: str, model: str = DEFAULT_MODEL) -> dict:
+    system = (
+        "You are an expert academic coach. "
+        "Always respond with valid JSON only — no markdown fences, no extra text."
+    )
+    prompt = f"""Here are the lecture notes:
+{lectures_text[:5000]}
+
+Here are the past exams:
+{exams_text[:3000]}
+
+Analyze which topics appear heavily in lectures but rarely on exams, and which topics appear on exams but have little lecture coverage.
+
+Return JSON:
+{{
+  "over_covered": [{{"topic": "...", "lecture_mentions": "...", "exam_mentions": "...", "recommendation": "..."}}],
+  "under_covered": [{{"topic": "...", "lecture_mentions": "...", "exam_mentions": "...", "recommendation": "..."}}],
+  "high_priority": [{{"topic": "...", "reason": "..."}}]
+}}
+"""
+    raw = _strip_fences(_chat(prompt, model=model, system=system, options={"num_predict": 2000}))
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return {"over_covered": [], "under_covered": [], "high_priority": [], "parse_error": True}
+
+
+def explain_concept(concept: str, context: str, model: str = DEFAULT_MODEL) -> dict:
+    system = (
+        "You are an expert tutor. "
+        "Always respond with valid JSON only — no markdown fences, no extra text."
+    )
+    prompt = f"""Explain '{concept}' in three ways based on this course context:
+{context[:4000]}
+
+Return JSON:
+{{
+  "technical": "Technical explanation using precise course terminology",
+  "simple_analogy": "A simple real-world analogy anyone can understand",
+  "concrete_example": "A specific concrete example from the course material",
+  "one_line_summary": "One sentence plain-English summary"
+}}
+"""
+    raw = _strip_fences(_chat(prompt, model=model, system=system, options={"num_predict": 1500}))
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return {"technical": "", "simple_analogy": "", "concrete_example": "", "one_line_summary": "", "parse_error": True}
+
+
+def generate_schedule(
+    topics: str,
+    weak_topics: str,
+    exam_date: str,
+    hours_per_day: int,
+    today: str,
+    model: str = DEFAULT_MODEL,
+) -> dict:
+    system = (
+        "You are an expert study coach. "
+        "Always respond with valid JSON only — no markdown fences, no extra text."
+    )
+    prompt = f"""Given these course topics: {topics[:2000]}
+
+Weak areas from quiz history: {weak_topics}
+Today: {today}. Exam date: {exam_date}. Study hours per day: {hours_per_day}.
+
+Generate a day-by-day study schedule from today until the exam.
+
+Return JSON:
+{{
+  "days": [
+    {{
+      "date": "YYYY-MM-DD",
+      "focus_topic": "Main topic for the day",
+      "tasks": ["Task 1", "Task 2", "Task 3"],
+      "hours": {hours_per_day},
+      "priority": "high"
+    }}
+  ],
+  "total_days": 7,
+  "weak_areas_flagged": ["topic1", "topic2"]
+}}
+
+Use "high" priority for weak areas and the day before the exam, "medium" for exam-heavy topics, "low" for review.
+"""
+    raw = _strip_fences(_chat(prompt, model=model, system=system, options={"num_predict": 3000, "num_ctx": 4096}))
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return {"days": [], "total_days": 0, "weak_areas_flagged": [], "parse_error": True}
+
+
+def extract_topic(question: str, model: str = DEFAULT_MODEL) -> str:
+    """Return a 2-4 word topic label for a quiz question."""
+    system = "Respond with ONLY 2-4 words. No punctuation, no explanation."
+    prompt = f"What is the main academic topic? Question: {question[:300]}"
+    try:
+        raw = _chat(prompt, model=model, system=system, options={"num_predict": 15})
+        return raw.strip()[:60] or "General"
+    except Exception:
+        return "General"
+
+
+def analyze_wrong_answers(answers: list, model: str = DEFAULT_MODEL) -> dict:
+    system = (
+        "You are a tutor identifying student weak areas. "
+        "Always respond with valid JSON only — no markdown fences, no extra text."
+    )
+    answers_text = "\n".join(
+        f"- Q: {a.get('question', '')[:120]} | Topic: {a.get('topic') or 'Unknown'}"
+        for a in answers[:30]
+    )
+    prompt = f"""Based on these wrong answers from a student:
+
+{answers_text}
+
+Identify the top 3 weak topics and give specific actionable advice for each.
+
+Return JSON:
+{{
+  "weak_topics": [
+    {{"topic": "...", "count": 3, "advice": "What to review and how to improve..."}}
+  ]
+}}
+"""
+    raw = _strip_fences(_chat(prompt, model=model, system=system, options={"num_predict": 1000}))
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return {"weak_topics": [], "parse_error": True}

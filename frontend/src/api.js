@@ -67,8 +67,8 @@ export const getPracticeExams = (course_id) =>
 export const generatePracticeQuestions = (exam_id, count = 10) =>
   request('POST', '/exams/generate-practice-questions', { exam_id, count })
 
-export const checkPracticeAnswer = (question, options, correct, user_answer, explanation) =>
-  request('POST', '/exams/check-answer', { question, options, correct, user_answer, explanation })
+export const checkPracticeAnswer = (question, options, correct, user_answer, explanation, course_id) =>
+  request('POST', '/exams/check-answer', { question, options, correct, user_answer, explanation, course_id })
 
 // Cheatsheet
 export const generateCheatsheet = (course_id, max_items = 30) =>
@@ -78,17 +78,35 @@ export const getCheatsheet = (course_id) =>
   request('GET', `/cheatsheet/${course_id}`)
 
 // Quiz
-export const generateQuiz = (course_id, count = 10) =>
-  request('POST', '/quiz/generate', { course_id, count })
+export const generateQuiz = (course_id, count = 10, topic = null) =>
+  request('POST', '/quiz/generate', { course_id, count, topic })
 
-export const checkAnswer = (question, user_answer, correct_answer, explanation) =>
-  request('POST', '/quiz/check', { question, user_answer, correct_answer, explanation })
+export const checkAnswer = (question, user_answer, correct_answer, explanation, course_id) =>
+  request('POST', '/quiz/check', { question, user_answer, correct_answer, explanation, course_id })
 
 export const completeQuiz = (session_id, score) =>
   request('POST', '/quiz/complete', { session_id, score })
 
 export const getQuizHistory = (course_id) =>
   request('GET', `/quiz/history/${course_id}`)
+
+// Gap Analysis & Wrong Answers
+export const analyzeGaps = (course_id) =>
+  request('POST', '/analyze/gaps', { course_id })
+
+export const getWrongAnswers = (course_id) =>
+  request('GET', `/wrong-answers/${course_id}`)
+
+export const analyzeWrongAnswers = (course_id) =>
+  request('POST', '/wrong-answers/analyze', { course_id })
+
+// Concept Explainer
+export const explainConcept = (concept, course_id) =>
+  request('POST', '/explain', { concept, course_id })
+
+// Study Schedule
+export const generateSchedule = (course_id, exam_date, hours_per_day) =>
+  request('POST', '/schedule/generate', { course_id, exam_date, hours_per_day })
 
 // Health
 export const getHealth = () => request('GET', '/health')

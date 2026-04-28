@@ -20,6 +20,16 @@ def init_db():
     cur = conn.cursor()
 
     cur.executescript("""
+        CREATE TABLE IF NOT EXISTS wrong_answers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+            question TEXT,
+            correct_answer TEXT,
+            user_answer TEXT,
+            topic TEXT,
+            created_at TEXT DEFAULT (datetime('now'))
+        );
+
         CREATE TABLE IF NOT EXISTS courses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE,

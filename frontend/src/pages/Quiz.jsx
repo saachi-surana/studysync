@@ -4,12 +4,12 @@ import { generateQuiz, completeQuiz, getQuizHistory } from '../api'
 
 const COUNT_OPTIONS = [5, 10, 15, 20]
 
-export default function Quiz({ course }) {
+export default function Quiz({ course, topicFocus, onClearTopic }) {
   const [count, setCount] = useState(10)
   const [session, setSession] = useState(null)
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [results, setResults] = useState([]) // [{correct: bool}]
-  const [phase, setPhase] = useState('setup') // setup | quiz | results
+  const [results, setResults] = useState([])
+  const [phase, setPhase] = useState('setup')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [history, setHistory] = useState([])
@@ -17,6 +17,13 @@ export default function Quiz({ course }) {
   useEffect(() => {
     if (course) loadHistory()
   }, [course])
+
+  // Auto-generate when topicFocus is set
+  useEffect(() => {
+    if (topicFocus && phase === 'setup' && !loading) {
+      handleGenerate(topicFocus)
+    }
+  }, [topicFocus])
 
   const loadHistory = async () => {
     try {
@@ -27,11 +34,11 @@ export default function Quiz({ course }) {
     }
   }
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (topic = null) => {
     setError(null)
     setLoading(true)
     try {
-      const data = await generateQuiz(course.id, count)
+      const data = await generateQuiz(course.id, count, topic || null)
       setSession(data)
       setCurrentIndex(0)
       setResults([])
@@ -40,6 +47,7 @@ export default function Quiz({ course }) {
       setError(e.message)
     } finally {
       setLoading(false)
+      if (onClearTopic) onClearTopic()
     }
   }
 
@@ -48,7 +56,6 @@ export default function Quiz({ course }) {
     setResults(newResults)
 
     if (currentIndex + 1 >= session.questions.length) {
-      // Done
       const score = newResults.filter(r => r.correct).length / newResults.length
       try {
         await completeQuiz(session.session_id, score)
@@ -72,11 +79,8 @@ export default function Quiz({ course }) {
 
   const correctCount = results.filter(r => r.correct).length
   const percentage = results.length > 0 ? Math.round((correctCount / results.length) * 100) : 0
-
-  const scoreColor =
-    percentage >= 80 ? 'text-pine' :
-    percentage >= 60 ? 'text-gold' :
-    'text-love'
+  const scoreColor = percentage >= 80 ? 'text-pine' : percentage >= 60 ? 'text-gold' : 'text-love'
+  const wrongResults = results.map((r, i) => ({ ...r, index: i })).filter(r => !r.correct)
 
   if (phase === 'quiz' && session) {
     return (
@@ -87,6 +91,7 @@ export default function Quiz({ course }) {
           total={session.questions.length}
           onNext={handleNext}
           isLast={currentIndex + 1 >= session.questions.length}
+          courseId={course.id}
         />
       </div>
     )
@@ -117,8 +122,7 @@ export default function Quiz({ course }) {
             </div>
           </div>
 
-          {/* Question breakdown */}
-          <div className="flex gap-1 justify-center mb-6">
+          <div className="flex gap-1 justify-center mb-6 flex-wrap">
             {results.map((r, i) => (
               <div
                 key={i}
@@ -134,6 +138,30 @@ export default function Quiz({ course }) {
             Try Again with New Questions
           </button>
         </div>
+
+        {/* Weak Spots */}
+        {wrongResults.length > 0 && (
+          <div className="card text-left">
+            <h3 className="font-semibold text-love mb-3 flex items-center gap-2">
+              <span>⚠</span> Weak Spots from this Quiz
+            </h3>
+            <div className="flex flex-col gap-2">
+              {wrongResults.map(r => (
+                <div key={r.index} className="p-3 bg-love bg-opacity-10 border border-love border-opacity-30 rounded-lg">
+                  <p className="text-text text-sm mb-1">{session.questions[r.index]?.question}</p>
+                  <p className="text-muted text-xs">
+                    Your answer: <span className="text-love font-medium">{r.correct ? '✓' : session.questions[r.index]?.correct}</span>
+                    {' · '}
+                    Correct: <span className="text-pine font-medium">{session.questions[r.index]?.correct}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+            <p className="text-muted text-xs mt-3">
+              These are tracked in your <span className="text-iris">Weak Areas</span> tab for long-term analysis.
+            </p>
+          </div>
+        )}
       </div>
     )
   }
@@ -142,7 +170,16 @@ export default function Quiz({ course }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="card">
-        <h2 className="text-lg font-semibold text-text mb-4">Practice Quiz</h2>
+        <h2 className="text-lg font-semibold text-text mb-4">
+          {topicFocus ? `Practice Quiz: ${topicFocus}` : 'Practice Quiz'}
+        </h2>
+
+        {topicFocus && (
+          <div className="mb-4 p-2.5 bg-iris bg-opacity-10 border border-iris border-opacity-30 rounded-lg flex items-center justify-between">
+            <p className="text-iris text-sm">Focused on: <span className="font-semibold">{topicFocus}</span></p>
+            <button onClick={onClearTopic} className="text-muted text-xs hover:text-subtle">✕ Clear</button>
+          </div>
+        )}
 
         <div className="mb-5">
           <label className="text-subtle text-sm mb-2 block">Number of questions</label>
@@ -164,7 +201,7 @@ export default function Quiz({ course }) {
         </div>
 
         <button
-          onClick={handleGenerate}
+          onClick={() => handleGenerate(topicFocus)}
           disabled={loading}
           className="btn-primary w-full"
         >
@@ -185,7 +222,6 @@ export default function Quiz({ course }) {
         )}
       </div>
 
-      {/* History */}
       {history.length > 0 && (
         <div className="card">
           <h3 className="font-semibold text-text mb-3">Past Sessions</h3>
@@ -212,7 +248,7 @@ export default function Quiz({ course }) {
         </div>
       )}
 
-      {history.length === 0 && (
+      {history.length === 0 && !topicFocus && (
         <div className="text-center py-12 text-muted">
           <p className="text-4xl mb-3">🧠</p>
           <p>No quizzes taken yet. Generate one above!</p>

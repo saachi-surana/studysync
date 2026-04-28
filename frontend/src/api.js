@@ -49,6 +49,23 @@ export const uploadExam = (file, course_id, title) => {
   return request('POST', '/exams/upload', fd, true)
 }
 
+// Practice Exams
+export const uploadPracticeExam = (file, course_id) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('course_id', String(course_id))
+  return request('POST', '/exams/practice-upload', fd, true)
+}
+
+export const getPracticeExams = (course_id) =>
+  request('GET', `/exams/practice?course_id=${course_id}`)
+
+export const generatePracticeQuestions = (exam_id, count = 10) =>
+  request('POST', '/exams/generate-practice-questions', { exam_id, count })
+
+export const checkPracticeAnswer = (question, options, correct, user_answer, explanation) =>
+  request('POST', '/exams/check-answer', { question, options, correct, user_answer, explanation })
+
 // Cheatsheet
 export const generateCheatsheet = (course_id, max_items = 30) =>
   request('POST', '/cheatsheet/generate', { course_id, max_items })

@@ -190,6 +190,44 @@ Generate {count} questions now:
         return []
 
 
+def generate_practice_questions(
+    exam_content: str,
+    count: int = 10,
+    model: str = DEFAULT_MODEL,
+) -> list:
+    system = (
+        "You are a professor creating practice exam questions. "
+        "Always respond with valid JSON only — no markdown fences, no extra text."
+    )
+    prompt = f"""You are a professor. Analyze this exam and generate {count} NEW practice questions in the exact same style, format, and difficulty level as the questions in this exam. Cover the same topics. Return ONLY a JSON array with objects containing: question (string), options (array of 4 strings), correct (index 0-3), explanation (string). Return nothing else.
+
+EXAM CONTENT:
+{exam_content[:7000]}
+
+Generate {count} practice questions now:
+"""
+    raw = _chat(prompt, model=model, system=system, options={"num_predict": 3000, "num_ctx": 8192})
+
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    raw = raw.strip().rstrip("```").strip()
+
+    try:
+        questions = json.loads(raw)
+        validated = []
+        for q in questions:
+            if all(k in q for k in ("question", "options", "correct", "explanation")):
+                if isinstance(q["options"], list) and len(q["options"]) == 4:
+                    if isinstance(q["correct"], int) and 0 <= q["correct"] <= 3:
+                        validated.append(q)
+        return validated
+    except json.JSONDecodeError:
+        return []
+
+
 def check_answer(
     question: str,
     user_answer: str,

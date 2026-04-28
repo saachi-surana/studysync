@@ -62,5 +62,13 @@ def init_db():
     """)
 
     conn.commit()
+
+    # Migration: add type column to exams table for distinguishing practice exams
+    try:
+        cur.execute("ALTER TABLE exams ADD COLUMN type TEXT DEFAULT 'exam'")
+        conn.commit()
+    except Exception:
+        pass  # Column already exists
+
     conn.close()
     print("Database initialized at", DB_PATH)

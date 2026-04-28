@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from db.database import init_db
 from services.ollama_service import ping_ollama
-from routers import transcription, notes, cheatsheet, quiz
+from routers import transcription, notes, cheatsheet, quiz, exams
 
 app = FastAPI(title="StudySync API", version="1.0.0")
 
@@ -20,6 +20,7 @@ app.include_router(transcription.router)
 app.include_router(notes.router)
 app.include_router(cheatsheet.router)
 app.include_router(quiz.router)
+app.include_router(exams.router)
 
 
 @app.on_event("startup")

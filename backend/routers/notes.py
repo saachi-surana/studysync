@@ -54,12 +54,14 @@ async def list_exams(course_id: int = None):
     cur = conn.cursor()
     if course_id:
         cur.execute(
-            "SELECT id, course_id, title, pdf_filename, created_at FROM exams WHERE course_id = ? ORDER BY created_at DESC",
+            "SELECT id, course_id, title, pdf_filename, created_at FROM exams "
+            "WHERE course_id = ? AND (type IS NULL OR type = 'exam') ORDER BY created_at DESC",
             (course_id,),
         )
     else:
         cur.execute(
-            "SELECT id, course_id, title, pdf_filename, created_at FROM exams ORDER BY created_at DESC"
+            "SELECT id, course_id, title, pdf_filename, created_at FROM exams "
+            "WHERE type IS NULL OR type = 'exam' ORDER BY created_at DESC"
         )
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()

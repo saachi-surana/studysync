@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react'
 import Transcribe from './pages/Transcribe'
 import Cheatsheet from './pages/Cheatsheet'
 import Quiz from './pages/Quiz'
+import Practice from './pages/Practice'
 import { getCourses, createCourse, deleteCourse } from './api'
 
 const TABS = [
   { key: 'lectures', label: 'Lectures', icon: '🎙️' },
   { key: 'cheatsheet', label: 'Cheatsheet', icon: '📋' },
   { key: 'quiz', label: 'Quiz', icon: '🧠' },
+  { key: 'practice', label: 'Practice', icon: '📝' },
 ]
 
 function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
@@ -164,6 +166,7 @@ export default function App() {
       case 'lectures':   return <Transcribe course={selectedCourse} />
       case 'cheatsheet': return <Cheatsheet course={selectedCourse} />
       case 'quiz':       return <Quiz course={selectedCourse} />
+      case 'practice':   return <Practice course={selectedCourse} />
       default:           return null
     }
   }

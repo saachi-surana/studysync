@@ -1,7 +1,7 @@
 from pathlib import Path
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 
-from services import pdf_service, chroma_service, ollama_service
+from services import pdf_service, chroma_service, ollama_service, catalog_service
 from db.database import get_connection
 
 router = APIRouter()
@@ -80,15 +80,25 @@ async def generate_practice_questions(payload: dict):
 
     conn = get_connection()
     cur = conn.cursor()
-    cur.execute("SELECT content, title FROM exams WHERE id = ?", (exam_id,))
+    cur.execute("SELECT content, title, course_id FROM exams WHERE id = ?", (exam_id,))
     row = cur.fetchone()
-    conn.close()
-
     if not row:
+        conn.close()
         raise HTTPException(status_code=404, detail="Exam not found")
 
+    # Fetch course context for better LLM prompting
+    cur.execute(
+        "SELECT name, description, credits FROM courses WHERE id = ?", (row["course_id"],)
+    )
+    course_row = cur.fetchone()
+    conn.close()
+
+    course_context = catalog_service.format_course_context(dict(course_row)) if course_row else ""
+
     try:
-        questions = ollama_service.generate_practice_questions(row["content"], count)
+        questions = ollama_service.generate_practice_questions(
+            row["content"], count, course_context=course_context
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

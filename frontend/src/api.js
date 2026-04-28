@@ -18,8 +18,12 @@ async function request(method, path, body, isFormData = false) {
 
 // Courses
 export const getCourses = () => request('GET', '/courses')
-export const createCourse = (name) => request('POST', '/courses', { name })
+export const createCourse = (name, course_code, description, credits) =>
+  request('POST', '/courses', { name, course_code, description, credits })
 export const deleteCourse = (id) => request('DELETE', `/courses/${id}`)
+export const lookupCourse = (course_code) =>
+  request('POST', '/courses/lookup', { course_code })
+export const getCourseContext = (id) => request('GET', `/courses/${id}/context`)
 
 // Lectures
 export const getLectures = (course_id) =>

@@ -94,6 +94,7 @@ def generate_cheatsheet(
     notes: list,
     exams: list,
     max_items: int = 30,
+    course_context: str = "",
     model: str = DEFAULT_MODEL,
 ) -> str:
     notes_text = "\n\n".join(
@@ -105,11 +106,13 @@ def generate_cheatsheet(
         for e in exams
     )
 
+    context_block = f"{course_context}\n\n" if course_context else ""
+
     system = (
         "You are an expert study coach. "
         "Create exhaustive, information-dense cheatsheets that leave nothing out."
     )
-    prompt = f"""Create a cheatsheet based on the lecture notes and past exam content below.
+    prompt = f"""{context_block}Create a cheatsheet based on the lecture notes and past exam content below.
 
 Generate an extremely dense, comprehensive cheatsheet that fills 4 pages (two double-sided pages). Include every formula, definition, concept, algorithm, and example from the lecture notes and past exams. Use compact formatting — abbreviations, symbols, bullet points, and tables wherever possible to maximize information density. Do not summarize — include everything.
 
@@ -193,13 +196,15 @@ Generate {count} questions now:
 def generate_practice_questions(
     exam_content: str,
     count: int = 10,
+    course_context: str = "",
     model: str = DEFAULT_MODEL,
 ) -> list:
+    context_block = f"{course_context}\n\n" if course_context else ""
     system = (
         "You are a professor creating practice exam questions. "
         "Always respond with valid JSON only — no markdown fences, no extra text."
     )
-    prompt = f"""You are a professor. Analyze this exam and generate {count} NEW practice questions in the exact same style, format, and difficulty level as the questions in this exam. Cover the same topics. Return ONLY a JSON array with objects containing: question (string), options (array of 4 strings), correct (index 0-3), explanation (string). Return nothing else.
+    prompt = f"""{context_block}You are a professor. Analyze this exam and generate {count} NEW practice questions in the exact same style, format, and difficulty level as the questions in this exam. Cover the same topics. Return ONLY a JSON array with objects containing: question (string), options (array of 4 strings), correct (index 0-3), explanation (string). Return nothing else.
 
 EXAM CONTENT:
 {exam_content[:7000]}

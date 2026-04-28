@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 
-from services import ollama_service, pdf_service, chroma_service
+from services import ollama_service, pdf_service, chroma_service, catalog_service
 from db.database import get_connection
 
 router = APIRouter()
@@ -69,12 +69,15 @@ async def generate_cheatsheet(payload: dict):
     conn = get_connection()
     cur = conn.cursor()
 
-    cur.execute("SELECT name FROM courses WHERE id = ?", (course_id,))
+    cur.execute(
+        "SELECT name, description, credits FROM courses WHERE id = ?", (course_id,)
+    )
     row = cur.fetchone()
     if not row:
         conn.close()
         raise HTTPException(status_code=404, detail="Course not found")
     course_name = row["name"]
+    course_context = catalog_service.format_course_context(dict(row))
 
     cur.execute(
         "SELECT title, notes FROM lectures WHERE course_id = ? AND notes IS NOT NULL",
@@ -110,6 +113,7 @@ async def generate_cheatsheet(payload: dict):
             notes=notes_list,
             exams=exams_list,
             max_items=max_items,
+            course_context=course_context,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

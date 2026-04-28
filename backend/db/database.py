@@ -70,5 +70,17 @@ def init_db():
     except Exception:
         pass  # Column already exists
 
+    # Migration: add UW catalog columns to courses table
+    for col_def in [
+        "course_code TEXT",
+        "description TEXT",
+        "credits TEXT",
+    ]:
+        try:
+            cur.execute(f"ALTER TABLE courses ADD COLUMN {col_def}")
+            conn.commit()
+        except Exception:
+            pass  # Column already exists
+
     conn.close()
     print("Database initialized at", DB_PATH)

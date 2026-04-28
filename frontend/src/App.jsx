@@ -3,7 +3,7 @@ import Transcribe from './pages/Transcribe'
 import Cheatsheet from './pages/Cheatsheet'
 import Quiz from './pages/Quiz'
 import Practice from './pages/Practice'
-import { getCourses, createCourse, deleteCourse } from './api'
+import { getCourses, createCourse, deleteCourse, lookupCourse } from './api'
 
 const TABS = [
   { key: 'lectures', label: 'Lectures', icon: '🎙️' },
@@ -14,19 +14,52 @@ const TABS = [
 
 function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
   const [newName, setNewName] = useState('')
+  const [courseCode, setCourseCode] = useState('')
   const [adding, setAdding] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [lookupData, setLookupData] = useState(null)   // fetched catalog info
+  const [lookupLoading, setLookupLoading] = useState(false)
+  const [autoFilled, setAutoFilled] = useState(false)
+
+  const resetForm = () => {
+    setNewName('')
+    setCourseCode('')
+    setLookupData(null)
+    setAutoFilled(false)
+  }
 
   const handleCreate = async (e) => {
     e.preventDefault()
     if (!newName.trim()) return
     setCreating(true)
     try {
-      await onNew(newName.trim())
-      setNewName('')
+      await onNew(newName.trim(), courseCode.trim() || null, lookupData)
+      resetForm()
       setAdding(false)
     } finally {
       setCreating(false)
+    }
+  }
+
+  const handleCodeBlur = async () => {
+    const code = courseCode.trim()
+    if (!code) return
+    setLookupLoading(true)
+    setLookupData(null)
+    setAutoFilled(false)
+    try {
+      const data = await lookupCourse(code)
+      if (data.title) {
+        setLookupData(data)
+        if (!newName.trim()) {
+          setNewName(data.title)
+          setAutoFilled(true)
+        }
+      }
+    } catch {
+      // Lookup is optional — silently ignore failures
+    } finally {
+      setLookupLoading(false)
     }
   }
 
@@ -77,20 +110,71 @@ function Sidebar({ courses, selectedId, onSelect, onNew, onDelete }) {
 
         {/* Add course form */}
         {adding ? (
-          <form onSubmit={handleCreate} className="px-3 mt-2">
-            <input
-              autoFocus
-              className="input w-full text-sm mb-2"
-              placeholder="Course name"
-              value={newName}
-              onChange={e => setNewName(e.target.value)}
-              disabled={creating}
-            />
+          <form onSubmit={handleCreate} className="px-3 mt-2 flex flex-col gap-2">
+            {/* Course name */}
+            <div>
+              <input
+                autoFocus
+                className="input w-full text-sm"
+                placeholder="Course name"
+                value={newName}
+                onChange={e => { setNewName(e.target.value); setAutoFilled(false) }}
+                disabled={creating}
+              />
+              {autoFilled && (
+                <p className="text-pine text-xs mt-1 flex items-center gap-1">
+                  <span>✦</span> Auto-filled from UW catalog
+                </p>
+              )}
+            </div>
+
+            {/* UW Course Code */}
+            <div>
+              <input
+                className="input w-full text-sm"
+                placeholder="UW Course Code (e.g. CSE 332)"
+                value={courseCode}
+                onChange={e => setCourseCode(e.target.value.toUpperCase())}
+                onBlur={handleCodeBlur}
+                disabled={creating || lookupLoading}
+              />
+            </div>
+
+            {/* Lookup spinner */}
+            {lookupLoading && (
+              <div className="flex items-center gap-1.5">
+                <div className="w-3 h-3 border border-pine border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                <span className="text-muted text-xs">Looking up course...</span>
+              </div>
+            )}
+
+            {/* Catalog preview card */}
+            {lookupData && !lookupLoading && (
+              <div className="p-2.5 bg-overlay border border-pine border-opacity-40 rounded-lg">
+                <p className="text-pine text-xs font-semibold mb-1.5 flex items-center gap-1">
+                  <span>✦</span> Course info from UW catalog
+                </p>
+                {lookupData.credits && (
+                  <p className="text-muted text-xs mb-1">{lookupData.credits} credits</p>
+                )}
+                {lookupData.description && (
+                  <p className="text-subtle text-xs leading-relaxed line-clamp-3">
+                    {lookupData.description}
+                  </p>
+                )}
+                {lookupData.prerequisites && (
+                  <p className="text-muted text-xs mt-1.5 italic line-clamp-2">
+                    {lookupData.prerequisites}
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="flex gap-2">
               <button type="submit" disabled={creating || !newName.trim()} className="btn-primary flex-1 text-sm py-1.5">
                 {creating ? '...' : 'Add'}
               </button>
-              <button type="button" onClick={() => setAdding(false)} className="btn-secondary text-sm py-1.5">
+              <button type="button" onClick={() => { resetForm(); setAdding(false) }} className="btn-secondary text-sm py-1.5">
                 Cancel
               </button>
             </div>
@@ -138,8 +222,13 @@ export default function App() {
     }
   }
 
-  const handleNewCourse = async (name) => {
-    const course = await createCourse(name)
+  const handleNewCourse = async (name, courseCode, lookupData) => {
+    const course = await createCourse(
+      name,
+      courseCode || null,
+      lookupData?.description || null,
+      lookupData?.credits || null,
+    )
     setCourses(prev => [course, ...prev])
     setSelectedCourse(course)
     setActiveTab('lectures')
